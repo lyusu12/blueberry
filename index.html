@@ -138,6 +138,8 @@
   .search-clear{display:none;background:none;border:none;padding:6px;color:var(--muted);cursor:pointer;}
   .search.has-text .search-clear{display:flex;}
 
+  .tab-search{min-height:46px;margin-bottom:14px;}
+  .tab-search input{padding:11px 0;}
   .search-results{margin-top:16px;}
   .search-results .note{font-size:13px;font-weight:600;color:var(--text-2);margin:18px 2px 8px;}
   .search-results .note:first-child{margin-top:0;}
@@ -660,6 +662,13 @@
         <svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
       </button>
     </div>
+    <form class="search tab-search" id="basket-search-form" role="search">
+      <svg class="ic sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+      <input type="search" id="basket-search" placeholder="바구니에서 찾기" autocomplete="off" enterkeyhint="search" aria-label="바구니에서 찾기">
+      <button type="button" class="search-clear" id="basket-search-clear" aria-label="검색어 지우기">
+        <svg class="ic sm" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </form>
     <div class="chips" id="list-chips"></div>
     <div class="list-toolbar">
       <div class="entry-count" id="entry-count"></div>
@@ -676,6 +685,13 @@
         <p class="page-sub">미리 정리해둔 식재료 사전이에요. 「&#8288;담기&#8288;」하면 내 바구니로 들어가고, 「&#8288;오늘 뭐 먹지?&#8288;」에도 포함돼요.</p>
       </div>
     </div>
+    <form class="search tab-search" id="dict-search-form" role="search">
+      <svg class="ic sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+      <input type="search" id="dict-search" placeholder="식재료·영양소 찾기" autocomplete="off" enterkeyhint="search" aria-label="식재료·영양소 찾기">
+      <button type="button" class="search-clear" id="dict-search-clear" aria-label="검색어 지우기">
+        <svg class="ic sm" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </form>
     <div class="chips" id="dict-chips"></div>
     <div class="chips months" id="dict-months" hidden></div>
     <div class="dict-list" id="dict-list"><p class="dict-status">사전을 불러오는 중…</p></div>
@@ -1519,12 +1535,25 @@ document.getElementById("btn-add").onclick = async ()=>{
   closeSheet();
 };
 
+// 바구니 탭 검색: 이름·메모, 사전과 연결된 항목은 사전 이름·다른 이름까지
+let basketQuery = "";
+function matchBasket(it){
+  const s = basketQuery.trim().toLowerCase();
+  if(!s) return true;
+  const hit = v => typeof v==="string" && v.toLowerCase().includes(s);
+  const f = foodOf(it);
+  return hit(it.name) || hit(it.memo) || (f && (hit(f.name) || list(f.aliases).some(hit)));
+}
 function renderList(){
-  const pool = listFilter==="all" ? items : items.filter(x=>x.cat===listFilter);
+  const pool = (listFilter==="all" ? items : items.filter(x=>x.cat===listFilter)).filter(matchBasket);
   const el = document.getElementById("entry-list");
   document.getElementById("entry-count").textContent = listFilter==="all" ? "" : `${listFilter} ${fmtCount(pool.length)}`;
   document.getElementById("rec-count").textContent = "담아둔 항목 " + fmtCount(items.length);
 
+  if(pool.length===0 && basketQuery.trim()){
+    el.replaceChildren(h("p", {class:"soft-empty", text:`「${basketQuery.trim()}」에 맞는 항목이 없어요.`}));
+    return;
+  }
   if(pool.length===0){
     el.replaceChildren(h("div", {class:"empty-state"},
       h("div", {class:"t", text:"아직 담은 게 없어요"}),
@@ -1597,12 +1626,22 @@ function viewedFoods(){
   const views = loadViews();
   return FOODS.filter(f=>isNum(views[f.id]) && views[f.id]>0).sort((a, b)=>views[b.id] - views[a.id]);
 }
+// 사전 목록은 ㄱㄴㄷ 순 (「인기」만 많이 본 순)
+const byName = (a, b)=> String(a.name).localeCompare(String(b.name), "ko");
 function filteredFoods(){
-  const xs = ingredients();
+  const xs = ingredients().slice().sort(byName);
   if(dictFilter.type==="cat") return xs.filter(f=>foodCats(f).includes(dictFilter.cat));
   if(dictFilter.type==="season") return xs.filter(f=>inSeason(f, dictFilter.month));
   if(dictFilter.type==="viewed") return viewedFoods();
   return xs;
+}
+// 사전 탭 검색: 지금 고른 칩(전체·분류·제철 등) 안에서 찾음. 순서는 홈 검색과 같이 이름 → 영양소 → 소개
+let dictQuery = "";
+function searchInDict(list){
+  const q = dictQuery.trim();
+  if(!q) return list;
+  const inList = new Set(list);
+  return searchFoods(q).map(r=>r.f).filter(f=>inList.has(f));
 }
 function setDictFilter(filter){
   dictFilter = filter.type==="season" ? {type:"season", month:filter.month || thisMonth()} : {...filter};
@@ -1638,7 +1677,11 @@ function renderDict(){
     return;
   }
   renderDictChips();
-  const shown = filteredFoods();
+  const shown = searchInDict(filteredFoods());
+  if(!shown.length && dictQuery.trim()){
+    el.replaceChildren(h("p", {class:"soft-empty", text:`「${dictQuery.trim()}」에 맞는 식재료가 없어요.`}));
+    return;
+  }
   if(!shown.length){
     el.replaceChildren(h("p", {class:"soft-empty", text: dictFilter.type==="season"
       ? `${dictFilter.month}월 제철로 정리된 식재료가 아직 없어요. 사전에 제철 정보가 채워지면 여기에 보여요.`
@@ -1938,6 +1981,17 @@ function renderSearch(){
 searchInput.addEventListener("input", renderSearch);
 searchForm.addEventListener("submit", (e)=>{ e.preventDefault(); searchInput.blur(); });
 document.getElementById("home-search-clear").onclick = ()=>{ searchInput.value = ""; renderSearch(); searchInput.focus(); };
+
+// 사전·바구니 탭 안의 검색창: 글자를 칠 때마다 목록을 다시 그림
+function wireTabSearch(formId, inputId, clearId, onChange){
+  const form = document.getElementById(formId), input = document.getElementById(inputId);
+  const update = ()=>{ form.classList.toggle("has-text", input.value.length > 0); onChange(input.value); };
+  input.addEventListener("input", update);
+  form.addEventListener("submit", (e)=>{ e.preventDefault(); input.blur(); });
+  document.getElementById(clearId).onclick = ()=>{ input.value = ""; update(); input.focus(); };
+}
+wireTabSearch("dict-search-form", "dict-search", "dict-search-clear", (q)=>{ dictQuery = q; renderDict(); });
+wireTabSearch("basket-search-form", "basket-search", "basket-search-clear", (q)=>{ basketQuery = q; renderList(); });
 
 /* ---------- 식재료 상세 ---------- */
 // 섹션 제목 옆 아이콘 (영양성분·두드러지는 영양소는 시안처럼 아이콘 없음)
