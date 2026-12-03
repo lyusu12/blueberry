@@ -15641,6 +15641,8 @@
         "note": "하우스 오이가 가장 많이 나오는 때 기준(농사로). 일 년 내내 나오고, 2~3월에도 많이 나온다"
       },
       "summary": "대부분이 물인 아삭한 열매채소. 100g에 13kcal로 열량이 아주 낮고, 비타민K가 하루 기준치의 4분의 1 넘게 들어 있다. 생으로, 무침·냉국·오이지로 먹는다.",
+      "image": { "src": "images/cucumber.jpg", "alt": "유리 접시에 놓인 오이 두 개와 둥글게 썬 오이" },
+      "icon": { "src": "images/cucumber-icon.png", "alt": "오이 한 개와 썬 두 조각" },
       "nutrition": {
         "energy": {
           "value": 13,
@@ -15810,16 +15812,6 @@
             1
           ],
           "explanation": "한의학에서 오이를 「찬 성질」의 음식으로 분류한 데서 나온 말이다. 하지만 사람이 오이를 먹은 뒤 체온이 내려가는지 잰 연구는 찾지 못했다. 여름에 오이가 시원하게 느껴지는 것은 차갑게 해서 먹고, 대부분이 물(100g 가운데 95.7g)이기 때문일 수 있다. 물이 많아 더운 날 냉국이나 생오이로 먹으면 음식으로 수분을 채우는 데 보탬이 된다. 다만 몸에 열이 나는 병을 오이로 다스릴 수는 없다. 열이 계속되면 진료를 받는다."
-        },
-        {
-          "claim": "오이를 얼굴에 붙이면 피부가 촉촉하고 하얘진다",
-          "evidence": "weak",
-          "basis": "extract",
-          "refs": [
-            13,
-            14
-          ],
-          "explanation": "오이를 썰어 얼굴에 붙이거나 갈아서 바르는 「오이 마사지」는 오래된 생활 습관이다. 인도 연구(2010)에서 오이즙을 얼려 말린 가루가 실험관 안에서 항산화 작용을 하고, 피부 탄력과 관련된 효소를 억제했다. 하지만 사람 피부에 바른 실험은 아니다. 파키스탄 연구(2011)에서는 건강한 사람 21명이 오이 추출물 3%를 넣은 크림을 4주 동안 볼에 발랐다. 피지(얼굴 기름)는 의미 있게 줄었지만, 피부 수분과 멜라닌(피부색을 짙게 하는 색소)은 의미 있는 차이가 없었다. 생오이 조각을 붙여서 효과를 본 연구는 찾지 못했다. 붙였을 때 시원하고 기분이 좋은 것은 차가운 촉감 때문일 수 있다. 상처나 염증이 있는 곳에는 쓰지 않고, 따갑거나 빨개지면 바로 씻어 낸다."
         }
       ],
       "references": [
@@ -15882,16 +15874,6 @@
           "no": 12,
           "source": "Waszkiewicz-Robak·Kulik·Biller, 「The stability of vitamin C in model salads prepared from tomatoes with fresh cucumber」, Postępy Techniki Przetwórstwa Spożywczego 2020(1) — 토마토·오이 1:1 샐러드를 10℃에 2시간 두면 비타민C 손실 50% 넘음(토마토만은 12.7%), 24시간 뒤 80% 넘음(토마토만은 65% 아래), 틸만스법(환원형 비타민C)으로 잼, 산화된 비타민C가 더 분해되면 비타민 효과가 없어짐",
           "url": "https://bibliotekanauki.pl/articles/228163.pdf"
-        },
-        {
-          "no": 13,
-          "source": "Nema·Maity·Sarkar·Mukherjee, 「Cucumis sativus fruit-potential antioxidant, anti-hyaluronidase, and anti-elastase agent」, Archives of Dermatological Research 303권 4호, 2011(온라인 2010.12) — 오이즙을 얼려 말린 가루(CSLJ)로 실험관 시험, 항산화 작용과 히알루로니다아제·엘라스타아제 억제, 아스코르브산 3.5% w/w, 화장품 주름 개선 원료 가능성",
-          "url": "https://europepmc.org/article/MED/21153830"
-        },
-        {
-          "no": 14,
-          "source": "Akhtar·Mehmood·Khan·Mahmood·Muhammad·Khan·Saeed, 「Exploring cucumber extract for skin rejuvenation」, African Journal of Biotechnology 10권 7호, 2011 — 오이 추출물 3% 크림과 추출물 없는 크림을 건강한 자원자 21명의 볼에 4주 바름, 피지 분비만 통계적으로 의미 있게 줄었고 피부 수분·멜라닌·홍반·경피수분손실 변화는 의미 없었음(p>0.05)",
-          "url": "https://www.ajol.info/index.php/ajb/article/view/92859"
         }
       ],
       "checkedAt": "2026-12-03"
