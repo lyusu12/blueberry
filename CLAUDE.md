@@ -21,10 +21,11 @@
 웹앱 파일을 그대로 감싸 안드로이드(·나중에 아이폰) 앱으로 만든다. 앱 빌드는 **맥북에서만** (Node.js·Android Studio가 맥북에만 있음)
 - 앱 id `io.github.lyusu12.blueberry`, 앱 이름 「블루베리」 (`capacitor.config.json`). 플레이에 처음 올린 뒤에는 앱 id를 바꿀 수 없다
 - 앱에 넣을 파일은 `tools/build-www.sh`가 `www/`로 모은다 (새 파일을 앱에 넣으려면 이 스크립트에 추가). `npm run sync` = 모으고 `android/`에 복사
-- 빌드: `cd android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew assembleDebug` → `android/app/build/outputs/apk/debug/app-debug.apk`. 에뮬레이터 이름 `Medium_Phone_API_37.0`
+- 빌드: `sh tools/build-android.sh` → `~/.blueberry-build/app/outputs/apk/debug/app-debug.apk` (빌드 결과물은 iCloud 밖 `~/.blueberry-build`에 둠, `android/build.gradle`의 `layout.buildDirectory`). 에뮬레이터 이름 `Medium_Phone_API_37.0`
+- 구글 로그인(앱): `@capacitor-firebase/authentication`으로 폰의 계정 선택 창을 띄우고(`skipNativeAuth`), 받은 토큰으로 웹과 같은 Firebase JS에 `signInWithCredential` (`nativeAuth()`·`nativeGoogleCredential()`). 설정 파일 `android/app/google-services.json`(Firebase 「블루베리 안드로이드」 앱). **키 지문(SHA-1)을 Firebase에 등록한 키로 서명한 앱만 로그인됨** — 지금은 맥북 디버그 키만 등록, 플레이에 올리면 플레이 서명 키 지문도 추가해야 함
 - 앱 안에서는 서비스워커를 쓰지 않는다(`IS_NATIVE_APP`). 폰 뒤로가기는 `@capacitor/app`의 backButton(시트·메뉴 닫기 → 상세에서 이전 → 홈 → 앱 끄기)
 - 아이콘은 `android/app/src/main/res/mipmap-*` (일반 = icon-512 축소, 적응형 전경 = icon-maskable-512를 85%로 줄여 흰 바탕), 시작 화면은 크림색 단색(`drawable/splash.xml`)
-- **문서 폴더가 iCloud로 동기화돼서** 파일을 빠르게 덮어쓰면 「파일 2.png」 같은 사본이 생기고 빌드가 깨진다 → `find android -name "* 2*" -delete` 후 다시 빌드
+- **문서 폴더가 iCloud로 동기화돼서** 파일을 빠르게 덮어쓰면 「파일 2.png」 같은 사본이 생기고 빌드가 깨진다 → 빌드 결과물을 iCloud 밖으로 뺐고, `tools/build-android.sh`가 남은 사본을 지운 뒤 빌드함
 
 ## 규칙
 

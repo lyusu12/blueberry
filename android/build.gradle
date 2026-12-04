@@ -22,6 +22,9 @@ allprojects {
         google()
         mavenCentral()
     }
+    // 문서 폴더가 iCloud로 동기화돼서, 빌드 중간 파일을 그 안에 두면 「파일 2.dex」 같은 사본이 생겨 빌드가 깨짐
+    // → 빌드 결과물은 iCloud 밖(~/.blueberry-build)에 둠. APK도 거기 생김 (tools/build-android.sh가 알려 줌)
+    layout.buildDirectory = new File(System.getProperty("user.home"), ".blueberry-build/" + (project == rootProject ? "root" : project.name))
 }
 
 task clean(type: Delete) {

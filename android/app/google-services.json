@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "523517875946",
+    "project_id": "blueberry-2c687",
+    "storage_bucket": "blueberry-2c687.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:523517875946:android:1bc9d211a31982848ca993",
+        "android_client_info": {
+          "package_name": "io.github.lyusu12.blueberry"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "523517875946-3c9qgsafik9m6aloe6p8vjp3a8t2koko.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "io.github.lyusu12.blueberry",
+            "certificate_hash": "87d665ad9dacabdb4dae4ea0aa1dbbfdd660279e"
+          }
+        },
+        {
+          "client_id": "523517875946-pdn8gubq3s337432ikg2thi18j0jont4.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCixwF5A-spLuvq0_uE7EF3aMl5tQ6w7pI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "523517875946-pdn8gubq3s337432ikg2thi18j0jont4.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

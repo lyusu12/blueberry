@@ -1,4 +1,5 @@
 ext {
+    rgcfaIncludeGoogle = true  // @capacitor-firebase/authentication: 구글 로그인 켜기
     minSdkVersion = 26
     compileSdkVersion = 37
     targetSdkVersion = 37

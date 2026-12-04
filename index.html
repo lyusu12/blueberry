@@ -1077,8 +1077,29 @@ function googleProvider(){
   return provider;
 }
 
+// 스토어 앱 안에서는 웹 로그인 창(팝업)이 뜨지 않아서, 폰의 구글 계정 선택 창(@capacitor-firebase/authentication)으로 고른 뒤
+// 그 결과(토큰)로 웹과 같은 Firebase에 로그인함 — 그래서 로그인 뒤 동작(바구니 동기화 등)은 웹과 똑같음
+function nativeAuth(){
+  const C = window.Capacitor;
+  return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.FirebaseAuthentication || null;
+}
+async function nativeGoogleCredential(){
+  const r = await nativeAuth().signInWithGoogle({ skipNativeAuth: true });
+  const c = r && r.credential;
+  if(!c || !c.idToken) throw new Error("구글 토큰을 받지 못함");
+  return fb.GoogleAuthProvider.credential(c.idToken, c.accessToken || null);
+}
+// 계정 고르는 창을 사용자가 닫은 경우 (오류 안내를 띄우지 않음)
+const isCancel = e => !!e && (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request"
+  || /cancel/i.test(String(e.message || e.code || "")));
+
 document.getElementById("btn-login-google").addEventListener("click", async ()=>{
   if(!(await startSync())){ toast("인터넷 연결을 확인해주세요"); return; }
+  if(nativeAuth()){
+    try{ await fb.signInWithCredential(auth, await nativeGoogleCredential()); }
+    catch(e){ if(!isCancel(e)){ console.warn("앱 로그인 실패", e); alert("로그인에 실패했어요. 잠시 뒤 다시 시도해주세요."); } }
+    return;
+  }
   const provider = googleProvider();
   try{
     await fb.signInWithPopup(auth, provider);
@@ -1092,6 +1113,7 @@ document.getElementById("btn-login-google").addEventListener("click", async ()=>
 document.getElementById("btn-logout").addEventListener("click", async ()=>{
   if(!(await startSync())){ toast("인터넷 연결을 확인해주세요"); return; }
   await fb.signOut(auth);
+  if(nativeAuth()) nativeAuth().signOut().catch(()=>{});  // 폰 쪽 선택도 지워야 다음에 다른 계정을 고를 수 있음
   // 기록은 클라우드에 남아 있어 같은 계정으로 다시 로그인하면 돌아옴
   resetLocalBasket();
   toast("로그아웃했어요");
@@ -1112,7 +1134,8 @@ document.getElementById("btn-delete-confirm").addEventListener("click", async (e
     // 오래전에 로그인했으면 계정 삭제가 거절되므로, 먼저 본인 확인(로그인 창)을 한 번 더 받음
     const lastLogin = Date.parse(user.metadata && user.metadata.lastSignInTime) || 0;
     if(Date.now() - lastLogin > 4*60*1000){
-      await fb.reauthenticateWithPopup(user, googleProvider());
+      if(nativeAuth()) await fb.reauthenticateWithCredential(user, await nativeGoogleCredential());
+      else await fb.reauthenticateWithPopup(user, googleProvider());
     }
     syncReady = false; // 지우는 사이에 다시 올라가지 않게 막음
     if(unsubscribeSnapshot){ unsubscribeSnapshot(); unsubscribeSnapshot = null; }
@@ -1124,7 +1147,7 @@ document.getElementById("btn-delete-confirm").addEventListener("click", async (e
   }catch(e){
     console.warn("계정 삭제 실패", e);
     if(currentUser) onLogin(currentUser); // 지우다 멈췄으면 동기화를 다시 켬
-    if(!(e && (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request"))){
+    if(!isCancel(e)){
       alert("계정을 삭제하지 못했어요. 잠시 뒤 다시 시도해주세요.");
     }
   }finally{
