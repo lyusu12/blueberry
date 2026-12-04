@@ -20,5 +20,17 @@ service cloud.firestore {
                     && request.resource.data.count == resource.data.count + 1;
       allow delete: if false;
     }
+
+    // 주별 조회수 (「인기」 순위를 최근 기준으로): 그 주 월요일 날짜(YYYY-MM-DD) 아래에 식재료별 count. 규칙은 위와 같음
+    match /blueberry_views_weekly/{week}/foods/{foodId} {
+      allow read: if week.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+      allow create: if week.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+                    && foodId.matches('^[a-z0-9-]{1,40}$')
+                    && request.resource.data.keys().hasOnly(['count'])
+                    && request.resource.data.count == 1;
+      allow update: if request.resource.data.keys().hasOnly(['count'])
+                    && request.resource.data.count == resource.data.count + 1;
+      allow delete: if false;
+    }
   }
 }

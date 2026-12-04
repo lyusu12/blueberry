@@ -1632,7 +1632,7 @@ function presentCategories(){
   return known.concat(extra);
 }
 function countCategory(c){ return ingredients().filter(f=>foodCats(f).includes(c)).length; }
-// 많이 본 순 (홈 「인기 식재료」·사전 「인기」 칩). 앱 이용자 전체 조회수(globalViews)를 쓰고,
+// 많이 본 순 (홈 「인기 식재료」·사전 「인기」 칩). 앱 이용자 전체의 최근 조회수 점수(globalViews)를 쓰고,
 // 아직 못 불러왔으면(처음 켠 오프라인 등) 이 기기에서 연 횟수로 대신함
 function viewedFoods(){
   const views = globalViews && Object.keys(globalViews).length ? globalViews : loadViews();
@@ -1821,15 +1821,24 @@ function foodImage(f, cls, kind = "icon"){
 }
 
 /* ---------- 홈 ---------- */
-// 상세 화면을 연 횟수. 이 기기 기록(VIEWS_KEY)과 앱 이용자 전체 기록(Firestore blueberry_views/{식재료 id} = {count}) 두 가지
+// 상세 화면을 연 횟수. 이 기기 기록(VIEWS_KEY)과 앱 이용자 전체 기록 두 가지
 // 전체 기록은 로그인 없이도 셈. 같은 기기에서 같은 식재료는 하루 한 번만 올림(VIEWS_SENT_KEY) — 여러 번 눌러 순위가 부풀지 않게
+//  - 누적: Firestore blueberry_views/{식재료 id} = {count}
+//  - 주별: Firestore blueberry_views_weekly/{그 주 월요일 YYYY-MM-DD}/foods/{식재료 id} = {count}
+// 「인기」 순위는 최근 7일쯤의 조회수 = 이번 주 + 지난주 × (이번 주에 남은 날 비율). 월요일엔 지난주를 거의 다 치고, 일요일엔 거의 안 침
+// 최근 조회수가 하나도 없을 때만 누적으로, 그것도 못 받으면 이 기기 기록으로 대신
 const VIEWS_KEY = "blueberry_views";
 const VIEWS_SENT_KEY = "blueberry_views_sent";     // {식재료 id: "YYYY-M-D"} 오늘 이미 올린 것
-const POPULAR_CACHE_KEY = "blueberry_popular";     // 마지막으로 받은 전체 조회수 (오프라인에서도 순위가 보이게)
+const POPULAR_CACHE_KEY = "blueberry_popular";     // 마지막으로 계산한 인기 점수 (오프라인에서도 순위가 보이게)
 const VIEWS_COLLECTION = "blueberry_views";
-const POPULAR_FETCH = 20;                          // 전체 조회수는 많이 본 순 20개까지만 받음
+const WEEKLY_COLLECTION = "blueberry_views_weekly";
+const POPULAR_FETCH = 20;                          // 많이 본 순 20개까지만 받음
 let globalViews = (()=>{ try{ const v = JSON.parse(localStorage.getItem(POPULAR_CACHE_KEY)); return v && typeof v==="object" ? v : null; }catch(e){ return null; } })();
 function todayKey(){ const d = new Date(); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; }
+const pad2 = n => String(n).padStart(2, "0");
+// 날짜 d가 든 주의 월요일 0시 (이 기기 시간 기준)
+function weekStart(d){ const m = new Date(d.getFullYear(), d.getMonth(), d.getDate()); m.setDate(m.getDate() - (m.getDay()+6)%7); return m; }
+function weekKey(m){ return `${m.getFullYear()}-${pad2(m.getMonth()+1)}-${pad2(m.getDate())}`; }
 async function sendView(id){
   const today = todayKey();
   let sent = {};
@@ -1839,15 +1848,30 @@ async function sendView(id){
   sent[id] = today;
   try{ localStorage.setItem(VIEWS_SENT_KEY, JSON.stringify(sent)); }catch(e){}
   if(!(await startSync()) || !db) return;
-  fb.setDoc(fb.doc(db, VIEWS_COLLECTION, id), {count: fb.increment(1)}, {merge:true})
-    .catch(e=>console.warn("조회수를 올리지 못함", e));
+  const warn = e=>console.warn("조회수를 올리지 못함", e);
+  fb.setDoc(fb.doc(db, VIEWS_COLLECTION, id), {count: fb.increment(1)}, {merge:true}).catch(warn);
+  fb.setDoc(fb.doc(db, WEEKLY_COLLECTION, weekKey(weekStart(new Date())), "foods", id), {count: fb.increment(1)}, {merge:true}).catch(warn);
+}
+async function topCounts(col){
+  const snap = await fb.getDocs(fb.query(col, fb.orderBy("count", "desc"), fb.limit(POPULAR_FETCH)));
+  const v = {};
+  snap.forEach(d=>{ const c = d.data().count; if(isNum(c) && c>0) v[d.id] = c; });
+  return v;
 }
 async function loadGlobalViews(){
   if(!(await startSync()) || !db) return;
   try{
-    const snap = await fb.getDocs(fb.query(fb.collection(db, VIEWS_COLLECTION), fb.orderBy("count", "desc"), fb.limit(POPULAR_FETCH)));
-    const v = {};
-    snap.forEach(d=>{ const c = d.data().count; if(isNum(c) && c>0) v[d.id] = c; });
+    const now = new Date();
+    const thisMon = weekStart(now);
+    const lastMon = new Date(thisMon); lastMon.setDate(lastMon.getDate() - 7);
+    const weekCol = m => fb.collection(db, WEEKLY_COLLECTION, weekKey(m), "foods");
+    const noWeek = ()=>({});  // 주별 기록을 못 읽으면(규칙 반영 전 등) 누적으로 대신하게 빈 값
+    const [cur, prev] = await Promise.all([topCounts(weekCol(thisMon)).catch(noWeek), topCounts(weekCol(lastMon)).catch(noWeek)]);
+    const left = Math.max(0, 1 - (now - thisMon) / (7*24*60*60*1000));  // 이번 주에 남은 비율 (월 0시 1 → 일 24시 0)
+    let v = {};
+    for(const [id, c] of Object.entries(cur)) v[id] = (v[id]||0) + c;
+    for(const [id, c] of Object.entries(prev)) v[id] = (v[id]||0) + c*left;
+    if(!Object.keys(v).length) v = await topCounts(fb.collection(db, VIEWS_COLLECTION));
     globalViews = v;
     try{ localStorage.setItem(POPULAR_CACHE_KEY, JSON.stringify(v)); }catch(e){}
     renderHome();

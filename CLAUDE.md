@@ -24,7 +24,7 @@
   **`foods.json`(사전 데이터)만 고친 경우에도 마찬가지로 올린다.**
 - **localStorage 키 `blueberry_items`·`blueberry_deleted`·`blueberry_views`와 Firestore 컬렉션 `blueberry_users`는 이름을 바꾸지 않는다.**
   바꾸면 기존 사용자 데이터를 못 읽는다. Firestore 보안 규칙도 `blueberry_users/{uid}`(본인만 읽기·쓰기) 기준이다.
-  식재료 조회수 컬렉션 `blueberry_views/{식재료 id}`(`{count}`, 누구나 읽기·로그인 없이 1씩만 올리기)도 이름을 바꾸지 않는다.
+  식재료 조회수 컬렉션 `blueberry_views/{식재료 id}`(누적)와 `blueberry_views_weekly/{그 주 월요일 YYYY-MM-DD}/foods/{식재료 id}`(주별), 둘 다 `{count}`·누구나 읽기·로그인 없이 1씩만 올리기 — 이름을 바꾸지 않는다.
   보안 규칙 사본은 `firestore.rules` — 규칙을 바꾸면 Firebase 콘솔 › Firestore › 규칙에 사용자가 직접 붙여 넣어야 반영된다
 
 ## 사전 데이터 (`foods.json`)
@@ -100,6 +100,6 @@
 
 - 「오늘의 발견」: 날짜로 정해지는 **검증 완료(`checkedAt`) 항목** 최대 3개 (하루 동안 같음)
 - 「요즘 제철」: `season.months`에 이번 달이 들어 있는 항목만. 없으면 안내 문구
-- 「인기 식재료」: **앱 이용자 전체**가 상세 화면을 연 횟수(Firestore `blueberry_views`, 로그인 없이도 셈, 같은 기기·같은 식재료는 하루 한 번 — `blueberry_views_sent`) 순 10위까지. 많이 본 순 20개만 받아 `blueberry_popular`에 저장해 두고, 못 받으면 이 기기 기록(localStorage `blueberry_views`)으로 대신. 사전 「인기」 칩도 같은 기준, 5개씩 한 장으로 옆으로 넘김(`POPULAR_MAX`·`POPULAR_PAGE`, 아래 점은 `pagerDots`). 기록이 없으면 「사전 둘러보기」로 사전 앞쪽 10개
+- 「인기 식재료」: **앱 이용자 전체**가 **최근 7일쯤** 상세 화면을 연 횟수 순 10위까지 (로그인 없이도 셈, 같은 기기·같은 식재료는 하루 한 번 — `blueberry_views_sent`). 점수 = 이번 주 + 지난주 × 이번 주에 남은 날 비율 (주별 컬렉션에서 각각 많이 본 순 20개). 최근 기록이 없으면 누적(`blueberry_views`), 그것도 못 받으면 이 기기 기록(localStorage `blueberry_views`)으로 대신. 계산한 점수는 `blueberry_popular`에 저장해 둠. 사전 「인기」 칩도 같은 기준, 5개씩 한 장으로 옆으로 넘김(`POPULAR_MAX`·`POPULAR_PAGE`, 아래 점은 `pagerDots`). 기록이 없으면 「사전 둘러보기」로 사전 앞쪽 10개
 - 검색(홈): 이름·별칭 → 영양소 → 분류·소개 순. 영양소는 `highlights[].nutrient`에서 찾고 검증된 항목 먼저, 그다음 기준치 %(`dv`) 높은 순. 흔한 다른 이름은 `NUTRIENT_SYNONYMS`로 묶음(철분→철, 리보플라빈→비타민B2 등). 그래서 **영양소 이름은 highlights에 적어야 검색에 걸린다**
 - 디자인 색·간격은 `index.html` 맨 위 `:root` 변수에 모여 있음 (딥퍼플 `--primary` #514568, 크림 `--bg` #FAF8F4)
