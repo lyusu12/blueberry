@@ -1,5 +1,5 @@
 // 블루베리 — 오프라인 캐싱용 서비스워커
-const CACHE_NAME = "blueberry-v133";
+const CACHE_NAME = "blueberry-v134";
 const ASSETS = [
   "./",
   "./index.html",

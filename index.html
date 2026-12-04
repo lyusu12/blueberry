@@ -298,7 +298,7 @@
     display:flex;align-items:center;justify-content:center;
     background:rgba(255,255,255,.9);color:var(--ink);box-shadow:0 2px 10px rgba(41,40,58,.08);
   }
-  .hero-save[data-added]{background:rgba(255,255,255,.9);color:var(--primary);cursor:default;}
+  .hero-save[data-added]{background:rgba(255,255,255,.9);color:var(--primary);cursor:pointer;}
   .hero-save[data-added] svg{fill:currentColor;}
   .hero-season{
     position:absolute;z-index:2;left:20px;bottom:40px;display:inline-flex;align-items:center;gap:5px;
@@ -1735,6 +1735,19 @@ async function addFoodToBasket(id){
   toast(`${f.name}${josa(f.name, "을", "를")} 바구니에 담았어요`);
 }
 
+// 상세 화면 오른쪽 위 버튼을 담긴 상태에서 다시 누르면 바구니에서 뺌 (같은 foodId 항목 모두, 「지웠음」 기록 남김)
+async function removeFoodFromBasket(id){
+  const f = FOOD_BY_ID.get(id);
+  if(!f) return;
+  const ids = items.filter(it=>it.foodId===id).map(it=>it.id);
+  if(!ids.length) return;
+  ids.forEach(removeItem);
+  await save();
+  renderDict(); renderList();
+  if(currentFoodId===id) renderFood(id);
+  toast(`${f.name}${josa(f.name, "을", "를")} 바구니에서 뺐어요`);
+}
+
 /* ---------- 식재료 이미지 ---------- */
 // 사진이 없으면 첫 번째 분류의 은은한 색 배경 + 이름 첫 글자. 사진이 있으면 그 위에 덮음
 const CATEGORY_TINT = {
@@ -2195,7 +2208,7 @@ function renderFood(id){
   const hero = foodImage(f, "food-hero", "photo");
   hero.removeAttribute("aria-hidden");
   hero.append(h("button", {class:"dict-add hero-save", "data-food":f.id, "data-added":added ? "1" : null,
-      "aria-label":added ? "바구니에 담겨 있음" : "바구니에 담기", title:added ? "바구니에 담겨 있음" : "바구니에 담기"},
+      "aria-label":added ? "바구니에서 빼기" : "바구니에 담기", title:added ? "바구니에서 빼기" : "바구니에 담기"},
       icon("bookmark", "sm")));
   if(inSeason(f, thisMonth())) hero.append(h("span", {class:"hero-season"}, icon("leaf", "xs"), "제철 식재료"));
 
@@ -2423,6 +2436,7 @@ document.addEventListener("click", (e)=>{
   const add = e.target.closest(".dict-add[data-food]");
   if(add){
     if(!add.hasAttribute("data-added")) addFoodToBasket(add.dataset.food);
+    else if(add.classList.contains("hero-save")) removeFoodFromBasket(add.dataset.food);  // 상세 화면 오른쪽 위 버튼은 한 번 더 누르면 뺌
     return;
   }
   const go = e.target.closest("[data-goto]");
