@@ -7,4 +7,6 @@ rm -rf www
 mkdir -p www
 cp index.html foods.json manifest.json privacy.html icon-192.png icon-512.png icon-maskable-192.png icon-maskable-512.png www/
 cp -R images www/
+# 앱을 만든 시각: 앱이 받아 둔 웹 사전이 이보다 오래됐으면 앱 안의 사전을 씀
+echo "{\"builtAt\": $(date +%s)000}" > www/app-build.json
 echo "www/ 준비됨"

@@ -892,6 +892,9 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
+// 스토어 앱(Capacitor)으로 실행 중인지. 앱은 웹 파일 사본을 안에 넣어 가므로, 사전(foods.json)과 새 사진은 웹(WEB_BASE)에서 최신으로 받아 씀
+const IS_NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const WEB_BASE = "https://lyusu12.github.io/blueberry/";
 /* ---------- Firebase 동기화 ----------
    Firebase 코드는 인터넷에서 받아오므로 앱 시작과 떼어 둠.
    못 받아와도(오프라인) 앱은 이 기기 기록으로 그대로 돌아가고, 연결되면 그때 동기화를 시작함 */
@@ -1184,20 +1187,66 @@ const NUTRITION_ROWS = [
 // 상세 화면 위쪽 요약 카드에 보여줄 영양성분 [키, 이름]
 const NUTRITION_PILLS = [["energy", "열량"], ["carbohydrate", "탄수화물"], ["protein", "단백질"], ["fat", "지방"]];
 
+// foodsFresh: 지금 사전이 최신이라고 믿을 수 있는지. 앱 안의 사본·저장해 둔 사본은 웹보다 오래됐을 수 있어서,
+// 그때는 「사전에서 빠진 항목을 바구니에서도 지우기」(dropMissingFoods)를 하지 않음 — 새 식재료를 담은 바구니가 지워지지 않게
+let foodsFresh = false;
+function setFoods(data){
+  FOODS = list(data && data.foods).filter(f=>f && f.id && f.name);
+  DAILY_VALUES = (data && data.dailyValues) || {};
+  FOOD_BY_ID = new Map(FOODS.map(f=>[f.id, f]));
+}
 async function loadFoods(){
+  if(IS_NATIVE_APP){ await loadFoodsNative(); foodsLoaded = true; return; }
   try{
     const res = await fetch("foods.json");
     if(!res.ok) throw new Error("HTTP " + res.status);
-    const data = await res.json();
-    FOODS = list(data.foods).filter(f=>f && f.id && f.name);
-    DAILY_VALUES = data.dailyValues || {};
+    setFoods(await res.json());
+    foodsFresh = true;
   }catch(e){
     console.warn("사전 불러오기 실패", e);
-    FOODS = [];
+    setFoods(null);
   }
-  FOOD_BY_ID = new Map(FOODS.map(f=>[f.id, f]));
   foodsLoaded = true;
 }
+// 스토어 앱: 식재료를 추가할 때마다 앱을 다시 심사받지 않게, 웹에 올린 foods.json을 받아 씀
+//  1) 먼저 가진 것 중 최신(앱을 만든 뒤에 받아 둔 웹 사본, 없으면 앱 안의 사본)을 바로 보여 주고
+//  2) 웹에서 새로 받아 오면 저장해 두고 화면을 다시 그림 (인터넷이 없으면 1로 계속 씀)
+const FOODS_CACHE = "blueberry-foods";        // 받아 둔 웹 사본 (Cache Storage)
+const FOODS_CACHE_AT = "blueberry_foods_at";  // 그걸 받은 시각 (localStorage)
+async function loadFoodsNative(){
+  let builtAt = 0, bundled = null, cached = null;
+  try{ builtAt = (await (await fetch("app-build.json")).json()).builtAt || 0; }catch(e){}
+  try{
+    const at = Number(localStorage.getItem(FOODS_CACHE_AT)) || 0;
+    if(at > builtAt){
+      const r = await (await caches.open(FOODS_CACHE)).match(WEB_BASE + "foods.json");
+      if(r) cached = await r.json();
+    }
+  }catch(e){}
+  if(!cached){ try{ bundled = await (await fetch("foods.json")).json(); }catch(e){} }
+  setFoods(cached || bundled);
+  refreshFoodsFromWeb();  // 기다리지 않음
+}
+async function refreshFoodsFromWeb(){
+  try{
+    const url = WEB_BASE + "foods.json";
+    const res = await fetch(url, {cache:"no-store"});
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const text = await res.clone().text();
+    const data = JSON.parse(text);
+    if(!list(data.foods).length) throw new Error("빈 사전");
+    try{
+      await (await caches.open(FOODS_CACHE)).put(url, new Response(text, {headers:{"Content-Type":"application/json"}}));
+      localStorage.setItem(FOODS_CACHE_AT, String(Date.now()));
+    }catch(e){}
+    const before = JSON.stringify(FOODS);
+    setFoods(data);
+    foodsFresh = true;
+    if(JSON.stringify(FOODS) !== before || linkFoodsNeeded()) afterFoodsLoaded();
+  }catch(e){ console.warn("웹에서 사전을 받지 못함 — 가진 사본으로 씀", e); }
+}
+// 웹 사전이 도착해 「사전에서 빠진 항목 지우기」를 이제 할 수 있으면 true
+function linkFoodsNeeded(){ return items.some(it=>it.foodId && !FOOD_BY_ID.has(it.foodId)); }
 
 function list(v){ return Array.isArray(v) ? v : []; }
 function isNum(v){ return typeof v==="number" && isFinite(v); }
@@ -1223,7 +1272,7 @@ function linkFoods(){
     const f = findFoodByName(it.name);
     if(f){ it.foodId = f.id; if(it.updatedAt) it.updatedAt = Date.now(); changed = true; }
   });
-  const dropped = dropMissingFoods();
+  const dropped = foodsFresh ? dropMissingFoods() : false;
   const merged = mergeSameFood();
   return dropped || merged || changed;
 }
@@ -1837,7 +1886,12 @@ function foodImage(f, cls, kind = "icon"){
     const flag = "has-" + pic.type;
     box.classList.add(flag);
     const img = h("img", {src:safeImageSrc(pic.src), alt:(pic.alt || f.name), loading: cls==="food-hero" ? "eager" : "lazy", decoding:"async"});
-    img.onerror = ()=>{ img.remove(); box.classList.remove(flag); };  // 못 불러오면 색 배경만 남김
+    img.onerror = ()=>{
+      // 스토어 앱: 앱을 만든 뒤에 추가한 식재료 사진은 앱 안에 없으므로 웹에서 한 번 더 받아 봄
+      const src = safeImageSrc(pic.src);
+      if(IS_NATIVE_APP && !img.dataset.web && !/^https:/.test(src)){ img.dataset.web = "1"; img.src = WEB_BASE + src; return; }
+      img.remove(); box.classList.remove(flag);  // 못 불러오면 색 배경만 남김
+    };
     box.append(img);
   }
   return box;
@@ -2600,6 +2654,11 @@ document.addEventListener("click", (e)=>{
 
   // 바구니·뽑기는 바로 쓰고, 사전은 foods.json이 도착하면 그림
   await loadFoods();
+  afterFoodsLoaded();
+  loadGlobalViews();
+})();
+// 사전을 불러온 뒤(앱에서는 웹 최신본이 늦게 도착했을 때 한 번 더) 화면을 다시 그림
+function afterFoodsLoaded(){
   if(linkFoods()) save();
   renderDict();
   renderList();
@@ -2608,11 +2667,9 @@ document.addEventListener("click", (e)=>{
   renderSearch();
   if(currentFoodId){ updateBackLabel(); renderFood(currentFoodId); }
   if(currentPick) renderPickCard(currentPick);
-  loadGlobalViews();
-})();
+}
 
 // 스토어 앱(Capacitor) 안에서는 파일이 이미 앱에 들어 있어서 오프라인 캐시(서비스워커)를 쓰지 않음 — 옛 화면이 남는 걸 막으려고
-const IS_NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 if("serviceWorker" in navigator && !IS_NATIVE_APP){
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("sw.js").catch(()=>{});

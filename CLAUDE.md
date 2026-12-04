@@ -23,6 +23,9 @@
 - 앱에 넣을 파일은 `tools/build-www.sh`가 `www/`로 모은다 (새 파일을 앱에 넣으려면 이 스크립트에 추가). `npm run sync` = 모으고 `android/`에 복사
 - 빌드: `sh tools/build-android.sh` → `~/.blueberry-build/app/outputs/apk/debug/app-debug.apk` (빌드 결과물은 iCloud 밖 `~/.blueberry-build`에 둠, `android/build.gradle`의 `layout.buildDirectory`). 에뮬레이터 이름 `Medium_Phone_API_37.0`
 - 구글 로그인(앱): `@capacitor-firebase/authentication`으로 폰의 계정 선택 창을 띄우고(`skipNativeAuth`), 받은 토큰으로 웹과 같은 Firebase JS에 `signInWithCredential` (`nativeAuth()`·`nativeGoogleCredential()`). 설정 파일 `android/app/google-services.json`(Firebase 「블루베리 안드로이드」 앱). **키 지문(SHA-1)을 Firebase에 등록한 키로 서명한 앱만 로그인됨** — 지금은 맥북 디버그 키만 등록, 플레이에 올리면 플레이 서명 키 지문도 추가해야 함
+- **사전은 웹에서 받는다**: 앱은 `foods.json` 사본을 안에 넣어 가지만, 켤 때마다 `WEB_BASE`(GitHub Pages)의 최신 `foods.json`을 받아 Cache Storage `blueberry-foods`에 저장하고 다시 그림(`loadFoodsNative`·`refreshFoodsFromWeb`). 그래서 **식재료 추가는 지금처럼 foods.json·사진을 GitHub에 올리면 앱에도 반영**된다 (앱 다시 심사 필요 없음). 앱 안에 없는 사진은 웹 주소로 한 번 더 받아 봄. 받아 둔 사본이 앱을 만든 시각(`www/app-build.json`)보다 오래됐으면 앱 안 사본을 씀
+  - 앱 안·저장해 둔 사본은 오래됐을 수 있어서, 웹에서 새로 받기 전(`foodsFresh` false)에는 `dropMissingFoods`를 하지 않음
+  - 사전의 칸 구조를 바꾸는(새 칸을 화면에 그리는) 수정은 코드도 바뀌므로 앱 업데이트(심사)가 필요하다. 칸 구조는 그대로 두고 내용만 늘리는 건 바로 반영
 - 앱 안에서는 서비스워커를 쓰지 않는다(`IS_NATIVE_APP`). 폰 뒤로가기는 `@capacitor/app`의 backButton(시트·메뉴 닫기 → 상세에서 이전 → 홈 → 앱 끄기)
 - 아이콘은 `android/app/src/main/res/mipmap-*` (일반 = icon-512 축소, 적응형 전경 = icon-maskable-512를 85%로 줄여 흰 바탕), 시작 화면은 크림색 단색(`drawable/splash.xml`)
 - **문서 폴더가 iCloud로 동기화돼서** 파일을 빠르게 덮어쓰면 「파일 2.png」 같은 사본이 생기고 빌드가 깨진다 → 빌드 결과물을 iCloud 밖으로 뺐고, `tools/build-android.sh`가 남은 사본을 지운 뒤 빌드함
