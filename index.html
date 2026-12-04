@@ -277,7 +277,7 @@
     flex:0 0 auto;font-size:13px;font-weight:600;min-height:36px;padding:0 14px;border:none;
     background:var(--primary-light);color:var(--primary);border-radius:999px;cursor:pointer;white-space:nowrap;transition:.15s;
   }
-  .dict-add[data-added]{background:var(--bg);color:var(--muted);cursor:default;}
+  .dict-add[data-added]{background:var(--bg);color:var(--muted);}
   .dict-status{color:var(--muted);font-size:14px;padding:32px 0;text-align:center;}
 
   /* ===== 식재료 상세 ===== */
@@ -867,6 +867,17 @@
   <div class="sheet-actions">
     <button class="btn" id="btn-delete-cancel">취소</button>
     <button class="btn btn-danger" id="btn-delete-confirm">삭제</button>
+  </div>
+</div>
+
+<!-- ===== 메모가 있는 항목을 바구니에서 뺄 때 확인 ===== -->
+<div class="sheet" id="unbasket-sheet" role="dialog" aria-labelledby="unbasket-sheet-title">
+  <div class="sheet-handle"></div>
+  <h3 class="sheet-title" id="unbasket-sheet-title">바구니에서 뺄까요?</h3>
+  <p class="sheet-text" id="unbasket-sheet-text"></p>
+  <div class="sheet-actions">
+    <button class="btn" id="btn-unbasket-cancel">취소</button>
+    <button class="btn btn-danger" id="btn-unbasket-confirm">빼기</button>
   </div>
 </div>
 
@@ -1735,18 +1746,34 @@ async function addFoodToBasket(id){
   toast(`${f.name}${josa(f.name, "을", "를")} 바구니에 담았어요`);
 }
 
-// 상세 화면 오른쪽 위 버튼을 담긴 상태에서 다시 누르면 바구니에서 뺌 (같은 foodId 항목 모두, 「지웠음」 기록 남김)
-async function removeFoodFromBasket(id){
+// 담기 버튼(상세 화면 오른쪽 위·사전 목록 「담음」)을 담긴 상태에서 다시 누르면 바구니에서 뺌
+// 같은 foodId 항목을 모두 removeItem으로 지워 「지웠음」 기록을 남김. 메모가 있으면 지워진다는 걸 먼저 물어봄
+let pendingUnbasket = null;
+async function removeFoodFromBasket(id, confirmed = false){
   const f = FOOD_BY_ID.get(id);
   if(!f) return;
-  const ids = items.filter(it=>it.foodId===id).map(it=>it.id);
-  if(!ids.length) return;
+  const mine = items.filter(it=>it.foodId===id);
+  if(!mine.length) return;
+  if(!confirmed && mine.some(it=>String(it.memo || "").trim())){
+    pendingUnbasket = id;
+    document.getElementById("unbasket-sheet-text").textContent =
+      `${f.name}에 적어 둔 메모가 있어요. 바구니에서 빼면 메모도 함께 지워져요.`;
+    openSheet(document.getElementById("unbasket-sheet"));
+    return;
+  }
+  const ids = mine.map(it=>it.id);
   ids.forEach(removeItem);
   await save();
   renderDict(); renderList();
   if(currentFoodId===id) renderFood(id);
   toast(`${f.name}${josa(f.name, "을", "를")} 바구니에서 뺐어요`);
 }
+
+document.getElementById("btn-unbasket-cancel").onclick = ()=>{ pendingUnbasket = null; closeSheet(); };
+document.getElementById("btn-unbasket-confirm").onclick = ()=>{
+  const id = pendingUnbasket; pendingUnbasket = null; closeSheet();
+  if(id) removeFoodFromBasket(id, true);
+};
 
 /* ---------- 식재료 이미지 ---------- */
 // 사진이 없으면 첫 번째 분류의 은은한 색 배경 + 이름 첫 글자. 사진이 있으면 그 위에 덮음
@@ -2436,7 +2463,7 @@ document.addEventListener("click", (e)=>{
   const add = e.target.closest(".dict-add[data-food]");
   if(add){
     if(!add.hasAttribute("data-added")) addFoodToBasket(add.dataset.food);
-    else if(add.classList.contains("hero-save")) removeFoodFromBasket(add.dataset.food);  // 상세 화면 오른쪽 위 버튼은 한 번 더 누르면 뺌
+    else removeFoodFromBasket(add.dataset.food);  // 담긴 상태에서 한 번 더 누르면 뺌 (메모가 있으면 먼저 물어봄)
     return;
   }
   const go = e.target.closest("[data-goto]");
