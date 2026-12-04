@@ -16,6 +16,16 @@
 빌드 없는 단일 파일 PWA (`index.html`, `foods.json`, `manifest.json`, `sw.js`, 아이콘).
 앱 아이콘: `icon-192/512.png`(일반, 그림이 82%)와 `icon-maskable-192/512.png`(안드로이드용, 동그랗게 잘려도 되게 62%). 만드는 도구는 `tools/compose-icon.swift` (오려낸 그림을 흰 정사각형 가운데에 얹음)
 
+## 스토어 앱 (Capacitor, 2026-12-04~)
+
+웹앱 파일을 그대로 감싸 안드로이드(·나중에 아이폰) 앱으로 만든다. 앱 빌드는 **맥북에서만** (Node.js·Android Studio가 맥북에만 있음)
+- 앱 id `io.github.lyusu12.blueberry`, 앱 이름 「블루베리」 (`capacitor.config.json`). 플레이에 처음 올린 뒤에는 앱 id를 바꿀 수 없다
+- 앱에 넣을 파일은 `tools/build-www.sh`가 `www/`로 모은다 (새 파일을 앱에 넣으려면 이 스크립트에 추가). `npm run sync` = 모으고 `android/`에 복사
+- 빌드: `cd android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew assembleDebug` → `android/app/build/outputs/apk/debug/app-debug.apk`. 에뮬레이터 이름 `Medium_Phone_API_37.0`
+- 앱 안에서는 서비스워커를 쓰지 않는다(`IS_NATIVE_APP`). 폰 뒤로가기는 `@capacitor/app`의 backButton(시트·메뉴 닫기 → 상세에서 이전 → 홈 → 앱 끄기)
+- 아이콘은 `android/app/src/main/res/mipmap-*` (일반 = icon-512 축소, 적응형 전경 = icon-maskable-512를 85%로 줄여 흰 바탕), 시작 화면은 크림색 단색(`drawable/splash.xml`)
+- **문서 폴더가 iCloud로 동기화돼서** 파일을 빠르게 덮어쓰면 「파일 2.png」 같은 사본이 생기고 빌드가 깨진다 → `find android -name "* 2*" -delete` 후 다시 빌드
+
 ## 규칙
 
 - **코드를 수정하면 `sw.js`의 `CACHE_NAME` 버전을 반드시 함께 올릴 것.**

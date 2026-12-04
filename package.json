@@ -1,0 +1,18 @@
+{
+  "name": "blueberry",
+  "private": true,
+  "description": "블루베리 — 안드로이드·아이폰 앱으로 감싸는 설정 (Capacitor). 웹앱 자체는 빌드 없이 index.html 그대로",
+  "scripts": {
+    "www": "sh tools/build-www.sh",
+    "sync": "sh tools/build-www.sh && npx cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/ios": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  }
+}

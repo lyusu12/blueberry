@@ -924,7 +924,7 @@ function startSync(){
       const fbApp = app.initializeApp(firebaseConfig);
       auth = fb.getAuth(fbApp);
       db = fb.getFirestore(fbApp);
-      try{ fb.enableIndexedDbPersistence(db); }catch(e){}
+      try{ fb.enableIndexedDbPersistence(db).catch(()=>{}); }catch(e){}  // 다른 창이 이미 쓰고 있으면 메모리 저장으로 대신함(오류 아님)
       fb.getRedirectResult(auth).catch(()=>{});
       fb.onAuthStateChanged(auth, (user)=>{ if(user) onLogin(user); else onLogout(); });
       return true;
@@ -2515,6 +2515,18 @@ function closeDrawer(navigating){
 document.getElementById("drawer-close").onclick = ()=> closeDrawer();
 drawerBackdrop.onclick = ()=> closeDrawer();
 document.addEventListener("keydown", (e)=>{ if(e.key==="Escape") closeDrawer(); });
+// 스토어 앱(안드로이드)의 폰 뒤로가기 버튼: 열린 시트·메뉴 닫기 → 상세에서 이전 화면 → 다른 탭이면 홈 → 홈이면 앱 끄기
+// (웹 브라우저에서는 이 플러그인이 없어서 아무 일도 안 함)
+if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App){
+  const CapApp = window.Capacitor.Plugins.App;
+  CapApp.addListener("backButton", ()=>{
+    if(document.querySelector(".sheet.open")){ closeSheet(); return; }
+    if(drawer.classList.contains("open")){ closeDrawer(); return; }
+    if(currentView==="food"){ document.getElementById("btn-food-back").click(); return; }
+    if(currentView!=="home"){ goTab("home"); return; }
+    CapApp.exitApp();
+  });
+}
 
 document.addEventListener("click", (e)=>{
   const add = e.target.closest(".dict-add[data-food]");
@@ -2576,7 +2588,9 @@ document.addEventListener("click", (e)=>{
   loadGlobalViews();
 })();
 
-if("serviceWorker" in navigator){
+// 스토어 앱(Capacitor) 안에서는 파일이 이미 앱에 들어 있어서 오프라인 캐시(서비스워커)를 쓰지 않음 — 옛 화면이 남는 걸 막으려고
+const IS_NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+if("serviceWorker" in navigator && !IS_NATIVE_APP){
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("sw.js").catch(()=>{});
   });

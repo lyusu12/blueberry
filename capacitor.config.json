@@ -1,0 +1,11 @@
+{
+  "appId": "io.github.lyusu12.blueberry",
+  "appName": "블루베리",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#FAF8F4"
+  },
+  "ios": {
+    "backgroundColor": "#FAF8F4"
+  }
+}

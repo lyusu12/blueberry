@@ -1,0 +1,12 @@
+node_modules/
+www/
+.DS_Store
+# 안드로이드 빌드 결과물·기기별 설정
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/captures/
+*.keystore
+*.jks
