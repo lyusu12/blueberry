@@ -167,7 +167,7 @@
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
   .today-go{margin-top:auto;padding-top:14px;}
   .today-go span{display:inline-flex;width:34px;height:34px;border-radius:50%;background:#fff;color:var(--primary);align-items:center;justify-content:center;}
-  /* 자주 본 식재료: 5개씩 한 장, 옆으로 넘김 (오늘의 발견과 같은 방식) */
+  /* 인기 식재료: 5개씩 한 장, 옆으로 넘김 (오늘의 발견과 같은 방식) */
   .rank-track{display:flex;align-items:flex-start;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 calc(var(--gutter) * -1);padding:2px var(--gutter) 12px;scrollbar-width:none;scroll-padding:0 var(--gutter);}
   .rank-track::-webkit-scrollbar{display:none;}
   .rank-track > .card{flex:0 0 100%;min-width:0;scroll-snap-align:start;}  /* min-width:0 — 긴 소개글이 카드를 화면 밖으로 밀지 않게 */
@@ -601,7 +601,7 @@
       <div id="home-season"></div>
 
       <div class="sec-head">
-        <h2 id="home-popular-title">자주 본 식재료</h2>
+        <h2 id="home-popular-title">인기 식재료</h2>
         <button class="more-link" id="home-popular-more" data-goto="dict">전체보기<svg class="ic xs" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></svg></button>
       </div>
       <div id="home-popular"></div>
@@ -1632,9 +1632,10 @@ function presentCategories(){
   return known.concat(extra);
 }
 function countCategory(c){ return ingredients().filter(f=>foodCats(f).includes(c)).length; }
-// 이 기기에서 상세를 연 횟수 순 (홈 「자주 본 식재료」와 같은 기준)
+// 많이 본 순 (홈 「인기 식재료」·사전 「인기」 칩). 앱 이용자 전체 조회수(globalViews)를 쓰고,
+// 아직 못 불러왔으면(처음 켠 오프라인 등) 이 기기에서 연 횟수로 대신함
 function viewedFoods(){
-  const views = loadViews();
+  const views = globalViews && Object.keys(globalViews).length ? globalViews : loadViews();
   return FOODS.filter(f=>isNum(views[f.id]) && views[f.id]>0).sort((a, b)=>views[b.id] - views[a.id]);
 }
 // 사전 목록은 ㄱㄴㄷ 순 (「인기」만 많이 본 순)
@@ -1820,8 +1821,39 @@ function foodImage(f, cls, kind = "icon"){
 }
 
 /* ---------- 홈 ---------- */
-// 상세 화면을 연 횟수 (이 기기에서만). 「자주 본 식재료」 순위에 씀
+// 상세 화면을 연 횟수. 이 기기 기록(VIEWS_KEY)과 앱 이용자 전체 기록(Firestore blueberry_views/{식재료 id} = {count}) 두 가지
+// 전체 기록은 로그인 없이도 셈. 같은 기기에서 같은 식재료는 하루 한 번만 올림(VIEWS_SENT_KEY) — 여러 번 눌러 순위가 부풀지 않게
 const VIEWS_KEY = "blueberry_views";
+const VIEWS_SENT_KEY = "blueberry_views_sent";     // {식재료 id: "YYYY-M-D"} 오늘 이미 올린 것
+const POPULAR_CACHE_KEY = "blueberry_popular";     // 마지막으로 받은 전체 조회수 (오프라인에서도 순위가 보이게)
+const VIEWS_COLLECTION = "blueberry_views";
+const POPULAR_FETCH = 20;                          // 전체 조회수는 많이 본 순 20개까지만 받음
+let globalViews = (()=>{ try{ const v = JSON.parse(localStorage.getItem(POPULAR_CACHE_KEY)); return v && typeof v==="object" ? v : null; }catch(e){ return null; } })();
+function todayKey(){ const d = new Date(); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; }
+async function sendView(id){
+  const today = todayKey();
+  let sent = {};
+  try{ sent = JSON.parse(localStorage.getItem(VIEWS_SENT_KEY)) || {}; }catch(e){}
+  if(sent[id]===today) return;
+  for(const k of Object.keys(sent)) if(sent[k]!==today) delete sent[k];  // 지난날 기록은 정리
+  sent[id] = today;
+  try{ localStorage.setItem(VIEWS_SENT_KEY, JSON.stringify(sent)); }catch(e){}
+  if(!(await startSync()) || !db) return;
+  fb.setDoc(fb.doc(db, VIEWS_COLLECTION, id), {count: fb.increment(1)}, {merge:true})
+    .catch(e=>console.warn("조회수를 올리지 못함", e));
+}
+async function loadGlobalViews(){
+  if(!(await startSync()) || !db) return;
+  try{
+    const snap = await fb.getDocs(fb.query(fb.collection(db, VIEWS_COLLECTION), fb.orderBy("count", "desc"), fb.limit(POPULAR_FETCH)));
+    const v = {};
+    snap.forEach(d=>{ const c = d.data().count; if(isNum(c) && c>0) v[d.id] = c; });
+    globalViews = v;
+    try{ localStorage.setItem(POPULAR_CACHE_KEY, JSON.stringify(v)); }catch(e){}
+    renderHome();
+    if(dictFilter.type==="viewed") renderDict();
+  }catch(e){ console.warn("전체 조회수를 불러오지 못함", e); }
+}
 function loadViews(){
   try{ const v = JSON.parse(localStorage.getItem(VIEWS_KEY)); return v && typeof v==="object" ? v : {}; }
   catch(e){ return {}; }
@@ -1831,6 +1863,7 @@ function countView(id){
   const v = loadViews();
   v[id] = (isNum(v[id]) ? v[id] : 0) + 1;
   try{ localStorage.setItem(VIEWS_KEY, JSON.stringify(v)); }catch(e){}
+  sendView(id);
 }
 
 // 날짜마다 정해지는 오늘의 식재료 n개 (하루 동안은 같은 것, 서로 겹치지 않게)
@@ -1861,7 +1894,7 @@ function foodRow(f, rank, subText){
     icon("chevron", "sm row-chev"));
 }
 
-const POPULAR_MAX = 10;   // 「자주 본 식재료」 몇 위까지
+const POPULAR_MAX = 10;   // 「인기 식재료」 몇 위까지
 const POPULAR_PAGE = 5;   // 한 장에 몇 개
 function renderHome(){
   const todayBox = document.getElementById("home-today");
@@ -1903,12 +1936,12 @@ function renderHome(){
     seasonBox.replaceChildren(h("p", {class:"soft-empty", text:`${month}월 제철로 정리된 식재료가 아직 없어요. 사전에 제철 정보가 채워지면 여기에 보여요.`}));
   }
 
-  // 자주 본 식재료: 이 기기에서 연 횟수 순 10위까지, 5개씩 한 장으로 옆으로 넘김. 아직 본 게 없으면 사전 앞쪽 10개를 순위 없이
+  // 인기 식재료: 앱 이용자 전체가 연 횟수 순 10위까지, 5개씩 한 장으로 옆으로 넘김. 아직 본 게 없으면 사전 앞쪽 10개를 순위 없이
   const ranked = viewedFoods().slice(0, POPULAR_MAX);
   const more = document.getElementById("home-popular-more");
   if(ranked.length){ more.dataset.menuGo = "viewed"; delete more.dataset.goto; }
   else { more.dataset.goto = "dict"; delete more.dataset.menuGo; }
-  document.getElementById("home-popular-title").textContent = ranked.length ? "자주 본 식재료" : "사전 둘러보기";
+  document.getElementById("home-popular-title").textContent = ranked.length ? "인기 식재료" : "사전 둘러보기";
   const rows = ranked.length ? ranked.map((f, i)=>foodRow(f, i+1)) : FOODS.slice(0, POPULAR_MAX).map(f=>foodRow(f));
   const pages = [];
   for(let i=0; i<rows.length; i+=POPULAR_PAGE) pages.push(h("div", {class:"card rows"}, rows.slice(i, i+POPULAR_PAGE)));
@@ -2516,6 +2549,7 @@ document.addEventListener("click", (e)=>{
   renderSearch();
   if(currentFoodId){ updateBackLabel(); renderFood(currentFoodId); }
   if(currentPick) renderPickCard(currentPick);
+  loadGlobalViews();
 })();
 
 if("serviceWorker" in navigator){
