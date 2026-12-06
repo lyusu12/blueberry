@@ -1119,7 +1119,7 @@ async function finishKakaoLogin(payload){
     method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload),
   });
   const data = await res.json().catch(()=>({}));
-  if(!res.ok || !data.token) throw new Error(data.error || ("HTTP " + res.status));
+  if(!res.ok || !data.token) throw new Error((data.error || ("HTTP " + res.status)) + (data.code ? " [" + data.code + "]" : ""));
   await fb.signInWithCustomToken(auth, data.token);
 }
 document.getElementById("btn-login-kakao").addEventListener("click", async ()=>{

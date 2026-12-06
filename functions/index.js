@@ -15,9 +15,11 @@
 //   넣는 법: npx firebase functions:secrets:set KAKAO_CLIENT_SECRET  (ADMIN_KEY도 같은 식)
 const { onRequest } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
-const admin = require("firebase-admin");
+const { initializeApp } = require("firebase-admin/app");
+const { getAuth } = require("firebase-admin/auth");
+const { getFirestore } = require("firebase-admin/firestore");
 
-admin.initializeApp();
+initializeApp();
 
 const KAKAO_CLIENT_SECRET = defineSecret("KAKAO_CLIENT_SECRET");
 const KAKAO_ADMIN_KEY = defineSecret("KAKAO_ADMIN_KEY");
@@ -75,16 +77,16 @@ exports.kakaoLogin = onRequest({
 
     const uid = "kakao:" + info.id;
     try {
-      await admin.auth().updateUser(uid, name ? { displayName: name } : {});
+      await getAuth().updateUser(uid, name ? { displayName: name } : {});
     } catch (e) {
       if (e.code !== "auth/user-not-found") throw e;
-      await admin.auth().createUser(name ? { uid, displayName: name } : { uid });
+      await getAuth().createUser(name ? { uid, displayName: name } : { uid });
     }
-    const token = await admin.auth().createCustomToken(uid, { provider: "kakao" });
+    const token = await getAuth().createCustomToken(uid, { provider: "kakao" });
     return res.json({ token, name });
   } catch (e) {
     console.error("카카오 로그인 처리 오류", e);
-    return res.status(500).json({ error: "잠시 뒤 다시 시도해주세요" });
+    return res.status(500).json({ error: "잠시 뒤 다시 시도해주세요", code: e && e.code || "" });  // code: 원인 찾기용 (예: auth/insufficient-permission)
   }
 });
 
@@ -104,12 +106,12 @@ exports.deleteAccount = onRequest({
     if (req.method !== "POST") return res.status(405).json({ error: "POST만 받아요" });
     const m = /^Bearer (.+)$/.exec(req.get("Authorization") || "");
     if (!m) return res.status(401).json({ error: "로그인 정보가 없어요" });
-    const decoded = await admin.auth().verifyIdToken(m[1], true);
+    const decoded = await getAuth().verifyIdToken(m[1], true);
     // 출입증을 받은 지 오래됐으면 거절 (앱이 방금 새로 받아서 보냄)
     if (Date.now() / 1000 - decoded.iat > 5 * 60) return res.status(401).json({ error: "다시 시도해주세요" });
     const uid = decoded.uid;
     if (!uid.startsWith("kakao:")) return res.status(400).json({ error: "카카오 계정만 여기서 지워요" });
-    await admin.firestore().doc("blueberry_users/" + uid).delete();
+    await getFirestore().doc("blueberry_users/" + uid).delete();
     try {
       await fetch("https://kapi.kakao.com/v1/user/unlink", {
         method: "POST",
@@ -117,7 +119,7 @@ exports.deleteAccount = onRequest({
         body: new URLSearchParams({ target_id_type: "user_id", target_id: uid.slice("kakao:".length) }),
       });
     } catch (e) { console.warn("카카오 연결 끊기 실패 (계정은 계속 지움)", e); }
-    await admin.auth().deleteUser(uid);
+    await getAuth().deleteUser(uid);
     return res.json({ ok: true });
   } catch (e) {
     console.error("계정 삭제 오류", e);
