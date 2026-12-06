@@ -10,3 +10,6 @@ android/.idea/
 android/captures/
 *.keystore
 *.jks
+
+# iCloud가 만드는 사본 파일 (「파일 2.png」 등)
+* 2.*

@@ -14,7 +14,7 @@ android {
         applicationId "io.github.lyusu12.blueberry"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
-        versionName "1.0"
+        versionName "1.0.0"  // 플레이에 올릴 때마다 versionCode를 1씩 올려야 함
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,9 +22,24 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // 출시용 서명: 업로드 키는 저장소 밖 ~/blueberry-keys 에 있음 (tools/make-upload-key.sh로 만듦). 없으면 서명 없이 빌드됨
+    def keyProps = new Properties()
+    def keyPropsFile = new File(System.getProperty("user.home"), "blueberry-keys/keystore.properties")
+    if (keyPropsFile.exists()) { keyPropsFile.withInputStream { keyProps.load(it) } }
+    signingConfigs {
+        if (keyPropsFile.exists()) {
+            release {
+                storeFile file(keyProps["storeFile"])
+                storePassword keyProps["storePassword"]
+                keyAlias keyProps["keyAlias"]
+                keyPassword keyProps["keyPassword"]
+            }
+        }
+    }
     buildTypes {
         release {
-            minifyEnabled true
+            if (keyPropsFile.exists()) { signingConfig signingConfigs.release }
+            minifyEnabled false  // 코드 줄이기(R8)는 끔: 로그인 플러그인의 안 쓰는 부분(페이스북 등) 때문에 빌드가 깨지고, 앱 코드가 작아 얻는 게 적음
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
