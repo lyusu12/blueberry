@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(KakaoLoginPlugin.class);  // 카카오 로그인 (웹 코드에서 Capacitor.Plugins.KakaoLogin)
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }
